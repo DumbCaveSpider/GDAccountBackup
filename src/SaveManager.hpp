@@ -1,6 +1,7 @@
 #pragma once
 
 #include <arc/prelude.hpp>
+#include <Geode/utils/web.hpp>
 
 #include "BackupNotification.hpp"
 
