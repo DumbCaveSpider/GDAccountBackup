@@ -1,17 +1,17 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
+#include <Geode/ui/ProcessPopup.hpp>
 #include <dankmeme.argon/argon.hpp>
 
 using namespace geode::prelude;
 
-class BackupPopup : public Popup, public UploadPopupDelegate {
+class BackupPopup : public Popup {
 public:
     static BackupPopup* create();
     void onShowNotice(CCObject*);
     static void showNotice();
     void refreshStatus();
-    void onClosePopup(UploadActionPopup* popup) override;
 
 protected:
     bool init() override;
@@ -44,6 +44,9 @@ private:
     void setFreeSpaceAndTotal(int freePercentage, long long totalSize, long long maxDataSize);
     void setFreeSpaceNA();
     void fetchAndUpdateStatus();
+
+    // Creates a ProcessPopup that cancels any ongoing request when closed.
+    ProcessPopup* createProcessPopup(std::string const& text);
 
 private:
     async::TaskHolder<web::WebResponse> m_listener;

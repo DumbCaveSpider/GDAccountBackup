@@ -1,8 +1,8 @@
 #include "BackupPopup.hpp"
 
 #include <Geode/Geode.hpp>
-#include <Geode/binding/UploadActionPopup.hpp>
 #include <Geode/ui/GeodeUI.hpp>
+#include <Geode/ui/ProcessPopup.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/general.hpp>
 #include <Geode/utils/web.hpp>
@@ -188,6 +188,23 @@ void BackupPopup::onMembershipPopup(CCObject* sender) {
         popup->show();
 }
 
+ProcessPopup* BackupPopup::createProcessPopup(std::string const& text) {
+    auto popup = ProcessPopup::create(text, "chatFont.fnt", 240.f);
+    if (!popup)
+        return nullptr;
+
+    Ref<BackupPopup> self = this;
+    popup->setCloseCallback([self](ProcessPopup* process, ProcessPopup::State) {
+        if (!process)
+            return;
+        process->removeFromParent();
+        if (self)
+            self->m_listener.cancel();
+        log::debug("Closed process popup, cancelled any ongoing requests");
+    });
+    return popup;
+}
+
 void BackupPopup::onSave(CCObject* sender) {
     geode::createQuickPopup(
         "Save Account Data",
@@ -199,18 +216,20 @@ void BackupPopup::onSave(CCObject* sender) {
         [this](FLAlertLayer*, bool confirmed) {
             if (!confirmed)
                 return;
-            auto upopup = UploadActionPopup::create(this, "Saving account data...");
+            auto upopup = this->createProcessPopup("Saving account data...");
+            if (!upopup)
+                return;
             upopup->show();
 
-            Ref<UploadActionPopup> upopupRef = upopup;
+            Ref<ProcessPopup> upopupRef = upopup;
 
             SaveManager::get().scheduleSaveData([this, upopupRef](
                                                     const web::WebResponse& resp) {
                 if (resp.ok()) {
-                    if (upopupRef) upopupRef->showSuccessMessage("Account data saved successfully!");
+                    if (upopupRef) upopupRef->setSuccess("Account data saved successfully!");
                     this->fetchAndUpdateStatus();
                 } else {
-                    if (upopupRef) upopupRef->showFailMessage(
+                    if (upopupRef) upopupRef->setFailure(
                         getResponseFailMessage(resp, "Unknown error"));
                 }
             });
@@ -232,19 +251,21 @@ void BackupPopup::onSaveLocalLevels(CCObject* sender) {
         [this, sender](FLAlertLayer*, bool confirmed) {
             if (!confirmed)
                 return;
-            auto upopup = UploadActionPopup::create(this, "Saving local levels...");
+            auto upopup = this->createProcessPopup("Saving local levels...");
+            if (!upopup)
+                return;
             upopup->show();
 
-            Ref<UploadActionPopup> upopupRef = upopup;
+            Ref<ProcessPopup> upopupRef = upopup;
 
             SaveManager::get().scheduleSaveLevels(
                 [this, upopupRef](const web::WebResponse& resp) {
                     if (resp.ok()) {
-                        if (upopupRef) upopupRef->showSuccessMessage(
+                        if (upopupRef) upopupRef->setSuccess(
                             "Local Levels saved successfully!");
                         this->fetchAndUpdateStatus();
                     } else {
-                        if (upopupRef) upopupRef->showFailMessage(
+                        if (upopupRef) upopupRef->setFailure(
                             getResponseFailMessage(resp, "Unknown error"));
                     }
                 });
@@ -268,9 +289,11 @@ void BackupPopup::onLoad(CCObject* sender) {
                 return;
 
             auto upopup =
-                UploadActionPopup::create(this, "Downloading account data...");
+                this->createProcessPopup("Downloading account data...");
+            if (!upopup)
+                return;
             upopup->show();
-            Ref<UploadActionPopup> upopupRef = upopup;
+            Ref<ProcessPopup> upopupRef = upopup;
             std::string token =
                 Mod::get()->getSavedValue<std::string>("argonToken");
             auto accountData = argon::getGameAccountData();
@@ -294,14 +317,14 @@ void BackupPopup::onLoad(CCObject* sender) {
                         if (!saveData.empty()) {
                             std::string saveDataGd = saveData;
                             gm->loadFromCompressedString(saveDataGd);
-                            if (upopupRef) upopupRef->showSuccessMessage("Backup loaded successfully!");
+                            if (upopupRef) upopupRef->setSuccess("Backup loaded successfully!");
                         } else {
-                            if (upopupRef) upopupRef->showFailMessage(
+                            if (upopupRef) upopupRef->setFailure(
                                 "Failed to get backup data from response");
                         }
                     }
                 } else {
-                    if (upopupRef) upopupRef->showFailMessage(
+                    if (upopupRef) upopupRef->setFailure(
                         getResponseFailMessage(resp, "Unknown error"));
                 }
             });
@@ -319,10 +342,12 @@ void BackupPopup::onDelete(CCObject* sender) {
             if (!confirmed)
                 return;
 
-            auto upopup = UploadActionPopup::create(this, "Deleting backup...");
+            auto upopup = this->createProcessPopup("Deleting backup...");
+            if (!upopup)
+                return;
             upopup->show();
 
-            Ref<UploadActionPopup> upopupRef = upopup;
+            Ref<ProcessPopup> upopupRef = upopup;
             std::string token =
                 Mod::get()->getSavedValue<std::string>("argonToken");
             auto accountData = argon::getGameAccountData();
@@ -337,7 +362,7 @@ void BackupPopup::onDelete(CCObject* sender) {
                            .post(backupUrl + "/delete");
             m_listener.spawn(std::move(req), [this, sender, upopupRef](web::WebResponse resp) {
                 if (resp.ok()) {
-                    if (upopupRef) upopupRef->showSuccessMessage("Backup deleted successfully!");
+                    if (upopupRef) upopupRef->setSuccess("Backup deleted successfully!");
                     // Update size and last saved labels
                     if constexpr (std::is_member_object_pointer_v<
                                       decltype(&BackupPopup::sizeLabel)>) {
@@ -355,7 +380,7 @@ void BackupPopup::onDelete(CCObject* sender) {
                         }
                     }
                 } else {
-                    if (upopupRef) upopupRef->showFailMessage(
+                    if (upopupRef) upopupRef->setFailure(
                         getResponseFailMessage(resp, "Unknown error"));
                 }
             });
@@ -374,9 +399,11 @@ void BackupPopup::onLoadLocalLevels(CCObject* sender) {
                 return;
 
             auto upopup =
-                UploadActionPopup::create(this, "Loading local levels...");
+                this->createProcessPopup("Loading local levels...");
+            if (!upopup)
+                return;
             upopup->show();
-            Ref<UploadActionPopup> upopupRef = upopup;
+            Ref<ProcessPopup> upopupRef = upopup;
             std::string token =
                 Mod::get()->getSavedValue<std::string>("argonToken");
             auto accountData = argon::getGameAccountData();
@@ -401,16 +428,16 @@ void BackupPopup::onLoadLocalLevels(CCObject* sender) {
                         if (auto llm = LocalLevelManager::get()) {
                             std::string levelDataGd = levelData;
                             llm->loadFromCompressedString(levelDataGd);
-                            if (upopupRef) upopupRef->showSuccessMessage("Local Levels loaded successfully!");
+                            if (upopupRef) upopupRef->setSuccess("Local Levels loaded successfully!");
                         } else {
-                            if (upopupRef) upopupRef->showFailMessage("LocalLevelManager not available");
+                            if (upopupRef) upopupRef->setFailure("LocalLevelManager not available");
                         }
                     } else {
-                        if (upopupRef) upopupRef->showFailMessage(
+                        if (upopupRef) upopupRef->setFailure(
                             "Failed to get local levels data from response");
                     }
                 } else {
-                    if (upopupRef) upopupRef->showFailMessage(
+                    if (upopupRef) upopupRef->setFailure(
                         getResponseFailMessage(resp, "Unknown error"));
                 }
             });
@@ -421,16 +448,10 @@ void BackupPopup::onShowNotice(CCObject* sender) {
     BackupPopup::showNotice();  // for the main.cpp ig
 }
 
-void BackupPopup::onClosePopup(UploadActionPopup* popup) {
-    popup->closePopup();
-    m_listener.cancel();
-    log::debug("Closed popup, cancelled any ongoing requests");
-}
-
 void BackupPopup::showNotice() {
     geode::MDPopup::create(
         "PLEASE READ",
-        "### By clicking <cg>OK</cg>, you agree to the following terms:\n\n"
+        "### By clicking <cg>OK</c>, you agree to the following terms:\n\n"
         "<cy>1.</c> Your account data will be stored on a <ca>third-party "
         "server</c> "
         "from <cg>ArcticWoof Services</c>.\n\n"
@@ -455,18 +476,18 @@ void BackupPopup::showNotice() {
         "<cl>- Your Geometry Dash Account ID</c>\n\n"
         "<cl>- Your Argon Token</c>\n\n"
         "<cl>- Your Account Save Data (Compressed)</c>\n\n"
-        "## <cr>Use this backup as an alternative option, not as the main "
-        "backup solution for your account! Please use the <cg>main backup</cg> "
-        "in the game.</c>\n\n"
-        "<cr>If you wish to opt out of this service, simply close the popup "
+        "## Use this backup as an <cr>alternative option, not as the main "
+        "backup solution</c> for your account! Please use the <cg>main backup</c> "
+        "in the game.\n\n"
+        "If you wish to opt out of this service, simply close the popup "
         "and uninstall the mod. You can delete your data from the server at "
         "any time by clicking the <cr>DELETE</c> button at any "
-        "<cg>time</c>.</c>\n\n"
-        "If you need support, join <cf>ArcticWoof's Discord Server</c> located "
+        "<cg>time</c>.\n\n"
+        "If you need support, join <cf>[ArcticWoof's Discord Server](https://discord.gg/gXcppxTNxC)</c> located "
         "at the Account Backup mod page on Geode.\n\n"
         "<cc>You can read this notice by clicking the info button at the Account "
         "Backup Popup! You can read the terms at "
-        "<cg>https://arcticwoof.xyz/privacy</cg></c>",
+        "<cg>[https://arcticwoof.xyz/privacy](https://arcticwoof.xyz/privacy)</c>",
         "OK")
         ->show();
 }
