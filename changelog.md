@@ -1,3 +1,8 @@
+# v1.1.7
+
+- Bump to Geode v6.1.0
+- Re-enabled macOS and iOS support (by [SorkoPiko](https://github.com/SorkoPiko))
+
 # v1.1.6
 
 - Bump to Geode v6
