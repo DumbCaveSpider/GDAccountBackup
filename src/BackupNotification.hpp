@@ -3,6 +3,9 @@
 #include <Geode/Prelude.hpp>
 #include <Geode/cocos/base_nodes/CCNode.h>
 #include <Geode/ui/Label.hpp>
+#include <Geode/ui/LoadingSpinner.hpp>
+#include <Geode/ui/NineSlice.hpp>
+#include <Geode/ui/ProgressBar.hpp>
 
 using namespace geode::prelude;
 
